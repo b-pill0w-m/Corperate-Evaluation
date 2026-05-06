@@ -5,11 +5,12 @@ import { calculateSubmissionScores } from "../services/scoring.service";
 import { validateSubmissionAgainstTemplate } from "../services/validation.service";
 import { getCurrentUser } from "../services/auth-context.service";
 import type { EvaluationTemplate } from "../../domain/types";
-import { userMatchesEvaluationAudience } from "../../infrastructure/repositories/access-control.repository";
+import type { IAudienceChecker } from "../ports/IAudienceChecker";
 
 async function canUserAccessTemplate(
   template: EvaluationTemplate,
-  currentUser: Awaited<ReturnType<typeof getCurrentUser>>
+  currentUser: Awaited<ReturnType<typeof getCurrentUser>>,
+  audienceChecker: IAudienceChecker
 ): Promise<boolean> {
   const audience = template.audience;
   if (!audience) {
@@ -24,11 +25,8 @@ async function canUserAccessTemplate(
   ) {
     return true;
   }
-  if (
-    (audience.buIds.length > 0 || audience.departmentIds.length > 0) &&
-    (await userMatchesEvaluationAudience(currentUser, audience))
-  ) {
-    return true;
+  if (audience.buIds.length > 0 || audience.departmentIds.length > 0) {
+    return audienceChecker.userMatchesAudience(currentUser.id, audience);
   }
   return false;
 }
@@ -36,7 +34,8 @@ async function canUserAccessTemplate(
 export async function submitEvaluationUseCase(
   input: unknown,
   templateRepository: TemplateRepository,
-  submissionRepository: SubmissionRepository
+  submissionRepository: SubmissionRepository,
+  audienceChecker: IAudienceChecker
 ) {
   const payload = submissionInputSchema.parse(input);
   const currentUser = await getCurrentUser({ requireAuth: true });
@@ -48,7 +47,7 @@ export async function submitEvaluationUseCase(
   if (template.status !== "active") {
     throw new ValidationError("Only active template can receive submissions");
   }
-  if (!(await canUserAccessTemplate(template, currentUser))) {
+  if (!(await canUserAccessTemplate(template, currentUser, audienceChecker))) {
     throw new ValidationError(
       "You are not allowed to submit this template. Contact your admin."
     );

@@ -3,7 +3,11 @@ import { z } from "zod";
 import {
   deleteJobLevel,
   updateJobLevel,
-} from "@/modules/evaluation/infrastructure/repositories/access-control.repository";
+} from "@/modules/access/application/use-cases/manage-job-levels.use-case";
+import {
+  MongooseJobLevelRepository,
+  MongooseUserRepository,
+} from "@/modules/access/infrastructure/mongoose/access-control.repository";
 import { errorResponse, ok } from "@/modules/evaluation/presentation/http";
 import { isAdminError, requireAdmin } from "@/lib/access/require-admin";
 
@@ -22,7 +26,7 @@ export async function PATCH(
     await requireAdmin();
     const { id } = await context.params;
     const payload = patchSchema.parse(await request.json());
-    const updated = await updateJobLevel(id, payload);
+    const updated = await updateJobLevel(id, payload, new MongooseJobLevelRepository());
     if (!updated) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
@@ -42,7 +46,11 @@ export async function DELETE(
   try {
     await requireAdmin();
     const { id } = await context.params;
-    const deleted = await deleteJobLevel(id);
+    const deleted = await deleteJobLevel(
+      id,
+      new MongooseJobLevelRepository(),
+      new MongooseUserRepository()
+    );
     if (!deleted) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }

@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import {
-  deleteAccessRole,
-  updateAccessRole,
-} from "@/modules/evaluation/infrastructure/repositories/access-control.repository";
+  deleteRole,
+  updateRole,
+} from "@/modules/access/application/use-cases/manage-roles.use-case";
+import { MongooseRoleRepository } from "@/modules/access/infrastructure/mongoose/access-control.repository";
 import { errorResponse, ok } from "@/modules/evaluation/presentation/http";
 import { isAdminError, requireAdmin } from "@/lib/access/require-admin";
 
@@ -19,7 +20,7 @@ export async function PATCH(
     await requireAdmin();
     const { id } = await context.params;
     const payload = patchSchema.parse(await request.json());
-    const updated = await updateAccessRole(id, payload);
+    const updated = await updateRole(id, payload, new MongooseRoleRepository());
     if (!updated) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
@@ -39,7 +40,7 @@ export async function DELETE(
   try {
     await requireAdmin();
     const { id } = await context.params;
-    const deleted = await deleteAccessRole(id);
+    const deleted = await deleteRole(id, new MongooseRoleRepository());
     if (!deleted) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }

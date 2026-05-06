@@ -4,7 +4,12 @@ import {
   deleteDivision,
   getDivisionDetail,
   updateDivision,
-} from "@/modules/evaluation/infrastructure/repositories/access-control.repository";
+} from "@/modules/access/application/use-cases/manage-divisions.use-case";
+import {
+  MongooseBusinessUnitRepository,
+  MongooseDepartmentRepository,
+  MongooseDivisionRepository,
+} from "@/modules/access/infrastructure/mongoose/access-control.repository";
 import { errorResponse, ok } from "@/modules/evaluation/presentation/http";
 import { isAdminError, requireAdmin } from "@/lib/access/require-admin";
 
@@ -15,7 +20,12 @@ export async function GET(
   try {
     await requireAdmin();
     const { id } = await context.params;
-    const detail = await getDivisionDetail(id);
+    const detail = await getDivisionDetail(
+      id,
+      new MongooseDivisionRepository(),
+      new MongooseBusinessUnitRepository(),
+      new MongooseDepartmentRepository()
+    );
     if (!detail) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
@@ -45,7 +55,12 @@ export async function PATCH(
     await requireAdmin();
     const { id } = await context.params;
     const payload = patchSchema.parse(await request.json());
-    const updated = await updateDivision(id, payload);
+    const updated = await updateDivision(
+      id,
+      payload,
+      new MongooseDivisionRepository(),
+      new MongooseBusinessUnitRepository()
+    );
     if (!updated) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
@@ -65,7 +80,11 @@ export async function DELETE(
   try {
     await requireAdmin();
     const { id } = await context.params;
-    const deleted = await deleteDivision(id);
+    const deleted = await deleteDivision(
+      id,
+      new MongooseDivisionRepository(),
+      new MongooseDepartmentRepository()
+    );
     if (!deleted) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }

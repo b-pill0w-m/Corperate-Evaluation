@@ -3,14 +3,18 @@ import { z } from "zod";
 import {
   createDivision,
   listDivisions,
-} from "@/modules/evaluation/infrastructure/repositories/access-control.repository";
+} from "@/modules/access/application/use-cases/manage-divisions.use-case";
+import {
+  MongooseBusinessUnitRepository,
+  MongooseDivisionRepository,
+} from "@/modules/access/infrastructure/mongoose/access-control.repository";
 import { errorResponse, ok } from "@/modules/evaluation/presentation/http";
 import { isAdminError, requireAdmin } from "@/lib/access/require-admin";
 
 export async function GET() {
   try {
     await requireAdmin();
-    return ok(await listDivisions());
+    return ok(await listDivisions(new MongooseDivisionRepository()));
   } catch (error) {
     if (isAdminError(error)) {
       return Response.json({ error: "Admin only" }, { status: 403 });
@@ -29,7 +33,14 @@ export async function POST(request: NextRequest) {
   try {
     await requireAdmin();
     const payload = createSchema.parse(await request.json());
-    return ok(await createDivision(payload), 201);
+    return ok(
+      await createDivision(
+        payload,
+        new MongooseDivisionRepository(),
+        new MongooseBusinessUnitRepository()
+      ),
+      201
+    );
   } catch (error) {
     if (isAdminError(error)) {
       return Response.json({ error: "Admin only" }, { status: 403 });

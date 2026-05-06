@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import {
-  deleteSessionByToken,
-  SESSION_COOKIE_NAME,
-} from "@/lib/auth/session";
+import { SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { logoutUseCase } from "@/modules/auth/application/use-cases/logout.use-case";
+import { MongooseSessionRepository } from "@/modules/auth/infrastructure/mongoose/session.repository";
 
 export async function POST() {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
-  if (token) {
-    await deleteSessionByToken(token);
-  }
+  await logoutUseCase(token, new MongooseSessionRepository());
   const response = NextResponse.json({ data: { ok: true } });
   response.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,

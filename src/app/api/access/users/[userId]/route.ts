@@ -1,11 +1,16 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { getCurrentUser } from "@/modules/evaluation/application/services/auth-context.service";
 import {
-  deleteAccessUser,
-  updateAccessUser,
-} from "@/modules/evaluation/infrastructure/repositories/access-control.repository";
+  deleteUser,
+  updateUser,
+} from "@/modules/access/application/use-cases/manage-users.use-case";
+import {
+  MongooseDepartmentRepository,
+  MongooseJobLevelRepository,
+  MongooseUserRepository,
+} from "@/modules/access/infrastructure/mongoose/access-control.repository";
 import { errorResponse, ok } from "@/modules/evaluation/presentation/http";
+import { isAdminError, requireAdmin } from "@/lib/access/require-admin";
 
 const userPatchSchema = z.object({
   name: z.string().min(1).optional(),
@@ -16,29 +21,28 @@ const userPatchSchema = z.object({
   jobLevelId: z.union([z.string().min(1), z.null()]).optional(),
 });
 
-async function assertAdmin() {
-  const currentUser = await getCurrentUser({ requireAuth: true });
-  if (!currentUser.roleIds.includes("role-admin")) {
-    throw new Error("Admin only");
-  }
-}
-
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ userId: string }> }
 ) {
   try {
-    await assertAdmin();
+    await requireAdmin();
     const { userId } = await context.params;
     const payload = userPatchSchema.parse(await request.json());
-    const updated = await updateAccessUser(userId, payload);
+    const updated = await updateUser(
+      userId,
+      payload,
+      new MongooseUserRepository(),
+      new MongooseDepartmentRepository(),
+      new MongooseJobLevelRepository()
+    );
     if (!updated) {
       return Response.json({ error: "User not found" }, { status: 404 });
     }
     return ok(updated);
   } catch (error) {
-    if (error instanceof Error && error.message === "Admin only") {
-      return Response.json({ error: error.message }, { status: 403 });
+    if (isAdminError(error)) {
+      return Response.json({ error: "Admin only" }, { status: 403 });
     }
     return errorResponse(error);
   }
@@ -49,17 +53,18 @@ export async function DELETE(
   context: { params: Promise<{ userId: string }> }
 ) {
   try {
-    await assertAdmin();
+    await requireAdmin();
     const { userId } = await context.params;
-    const deleted = await deleteAccessUser(userId);
+    const deleted = await deleteUser(userId, new MongooseUserRepository());
     if (!deleted) {
       return Response.json({ error: "User not found" }, { status: 404 });
     }
     return ok({ deleted: true });
   } catch (error) {
-    if (error instanceof Error && error.message === "Admin only") {
-      return Response.json({ error: error.message }, { status: 403 });
+    if (isAdminError(error)) {
+      return Response.json({ error: "Admin only" }, { status: 403 });
     }
     return errorResponse(error);
   }
 }
+

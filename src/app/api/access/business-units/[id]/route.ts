@@ -1,9 +1,13 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import {
-  deleteAccessBusinessUnit,
-  updateAccessBusinessUnit,
-} from "@/modules/evaluation/infrastructure/repositories/access-control.repository";
+  deleteBusinessUnit,
+  updateBusinessUnit,
+} from "@/modules/access/application/use-cases/manage-business-units.use-case";
+import {
+  MongooseBusinessUnitRepository,
+  MongooseDivisionRepository,
+} from "@/modules/access/infrastructure/mongoose/access-control.repository";
 import { errorResponse, ok } from "@/modules/evaluation/presentation/http";
 import { isAdminError, requireAdmin } from "@/lib/access/require-admin";
 
@@ -19,7 +23,7 @@ export async function PATCH(
     await requireAdmin();
     const { id } = await context.params;
     const payload = patchSchema.parse(await request.json());
-    const updated = await updateAccessBusinessUnit(id, payload);
+    const updated = await updateBusinessUnit(id, payload, new MongooseBusinessUnitRepository());
     if (!updated) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
@@ -39,7 +43,11 @@ export async function DELETE(
   try {
     await requireAdmin();
     const { id } = await context.params;
-    const deleted = await deleteAccessBusinessUnit(id);
+    const deleted = await deleteBusinessUnit(
+      id,
+      new MongooseBusinessUnitRepository(),
+      new MongooseDivisionRepository()
+    );
     if (!deleted) {
       return Response.json({ error: "Not found" }, { status: 404 });
     }
