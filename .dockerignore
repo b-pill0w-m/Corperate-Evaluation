@@ -1,0 +1,9 @@
+.git
+.next
+.cursor
+.history
+node_modules
+npm-debug.log*
+Dockerfile
+.dockerignore
+*.md
